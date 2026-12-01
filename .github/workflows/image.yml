@@ -90,7 +90,7 @@ jobs:
           if(!fs.existsSync('/app/node_modules/.bin/tsx')){process.exit(1)}"
 
       - name: generate SPDX SBOM
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
         with:
           image: ${{ env.LOCAL_IMAGE }}
           format: spdx-json
@@ -162,7 +162,7 @@ jobs:
           docker run --rm --read-only --network none --cap-drop ALL \
             --security-opt no-new-privileges "${LOCAL_RUNTIME_IMAGE}" --help | grep -q "usage: pharos-runtime"
       - name: generate runtime SPDX SBOM
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
         with:
           image: ${{ env.LOCAL_RUNTIME_IMAGE }}
           format: spdx-json
@@ -254,13 +254,13 @@ jobs:
             NODE_IMAGE=${{ env.NODE_IMAGE }}
           provenance: mode=max
 
-      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
 
       - name: keylessly sign the image digest
         run: cosign sign --yes "${IMAGE}@${{ steps.build.outputs.digest }}"
 
       - name: generate release SPDX SBOM
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
         with:
           image: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
           registry-username: ${{ github.actor }}
@@ -379,11 +379,11 @@ jobs:
           build-args: |
             PYTHON_IMAGE=${{ env.PYTHON_IMAGE }}
           provenance: mode=max
-      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
       - name: keylessly sign the runtime image
         run: cosign sign --yes "${RUNTIME_IMAGE}@${{ steps.runtime-build.outputs.digest }}"
       - name: generate runtime release SPDX SBOM
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
         with:
           image: ${{ env.RUNTIME_IMAGE }}@${{ steps.runtime-build.outputs.digest }}
           registry-username: ${{ github.actor }}
