@@ -1,6 +1,6 @@
 # Phase 1 — Core Runtime + Authoring: status
 
-Phase goal (from the roadmap): *pip install keel, define agents/crews with
+Phase goal (from the roadmap): *install the runtime, define agents/crews with
 CrewAI-comparable ergonomics, run them on a durable, fully-traced local runtime,
 browse the trace. Kill the process mid-run and resume without re-billing completed
 model calls.* — **met.**

@@ -61,7 +61,7 @@ A reusable composite action ships at `.github/actions/keel-regress`:
 - uses: actions/checkout@v4
 - uses: actions/setup-python@v5
   with: { python-version: "3.11" }
-- run: pip install keel
+- run: pip install "pharos-runtime @ git+https://github.com/Bobcatsfan33/Pharos#subdirectory=runtime/python"
 - uses: Bobcatsfan33/keel/.github/actions/keel-regress@main
   with:
     suite: tests/regression/suite

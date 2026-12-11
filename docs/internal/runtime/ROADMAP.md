@@ -35,7 +35,7 @@ keel/
 │   │   ├── store/
 │   │   │   ├── base.py            # EventStore protocol
 │   │   │   ├── sqlite.py          # zero-dependency default
-│   │   │   └── postgres.py        # keel[pg]
+│   │   │   └── postgres.py        # pharos-runtime[pg]
 │   │   └── redact.py              # PII/secret redaction (runs pre-persist)
 │   ├── executor/                  # L2 — durable, event-sourced state machine
 │   │   ├── state.py               # RunState fold + frontier computation
@@ -72,7 +72,7 @@ keel/
 A few rules that the layout encodes and CI enforces:
 
 - **L1 imports nothing from KEEL above it.** The substrate is the only place that touches a clock, a random number generator, a database driver, or the network. Everything else receives those capabilities through ports. This is what makes deterministic replay possible — if a higher layer could call `time.time()` directly, replay would diverge.
-- **The core install is lean.** `pip install keel` pulls SQLite (stdlib), `pydantic`, `httpx`, and the OTel SDK. Postgres, NATS, the viewer's web stack, and the subprocess sandbox are all extras. Adding a runtime dependency to core requires an ADR.
+- **The core install is lean.** Installing `pharos-runtime` pulls SQLite (stdlib), `pydantic`, `httpx`, and the OTel SDK. Postgres, NATS, the viewer's web stack, and the subprocess sandbox are all extras. Adding a runtime dependency to core requires an ADR.
 
 ---
 
@@ -493,14 +493,14 @@ class DuplicateEventError(Exception):
     pass
 ```
 
-The Postgres adapter (`keel[pg]`) implements the same protocol with `INSERT ... ON CONFLICT (run_id, seq) DO NOTHING RETURNING seq` so a duplicate write is a no-op the executor can detect, plus advisory locks for worker leasing (Phase 2). Because both sit behind `EventStore`, **the executor code is identical against either backend** — swapping is a config line, exactly as the constraints table demands.
+The Postgres adapter (`pharos-runtime[pg]`) implements the same protocol with `INSERT ... ON CONFLICT (run_id, seq) DO NOTHING RETURNING seq` so a duplicate write is a no-op the executor can detect, plus advisory locks for worker leasing (Phase 2). Because both sit behind `EventStore`, **the executor code is identical against either backend** — swapping is a config line, exactly as the constraints table demands.
 
 ---
 
 ## PHASE 1 — Core Runtime + Authoring (Months 1–3)
 
 **Pillars:** 1 (observability foundation), 2 (durability start), 7 (sane defaults).
-**Phase goal:** `pip install keel`, define agents/crews with CrewAI-comparable ergonomics, run them on a durable, fully-traced local runtime, browse the trace. Kill the process mid-run and resume without re-billing completed model calls.
+**Phase goal:** install the runtime, define agents/crews with CrewAI-comparable ergonomics, run them on a durable, fully-traced local runtime, browse the trace. Kill the process mid-run and resume without re-billing completed model calls.
 
 ### Headline implementation: the event-sourced durable executor
 
