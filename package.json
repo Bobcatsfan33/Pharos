@@ -96,7 +96,8 @@
       "nanoid@3": "^3.3.17",
       "sharp": ">=0.35.0",
       "postcss": ">=8.5.18",
-      "launch-editor": ">=2.14.2"
+      "launch-editor": ">=2.14.2",
+      "cross-spawn@7": "^7.1.2"
     }
   }
 }
