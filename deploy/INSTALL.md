@@ -58,6 +58,33 @@ accepted it.
 mTLS, and the network path between terminator and pod. Pharos cannot verify at runtime
 that a terminator is in front of it — see `docs/LIMITATIONS.md` §7.
 
+## Standalone CLI binary (no Node, no npm)
+
+Every `v*` release from the first one cut after `cli-binaries.yml` landed carries one
+self-contained `pharos` executable per platform: linux x86_64/aarch64 and darwin
+arm64/x86_64. It also carries `SHA256SUMS` and a keyless Sigstore bundle for that file.
+The installer picks your platform and verifies the checksum, plus the signature when
+`cosign` is on PATH. It never uses sudo:
+
+```bash
+curl --proto '=https' --tlsv1.2 -fsSL \
+  https://raw.githubusercontent.com/Bobcatsfan33/Pharos/main/scripts/install.sh | sh
+pharos init && pharos demo
+```
+
+**Air-gapped:** copy `pharos-<platform>.tar.gz`, `SHA256SUMS` and `SHA256SUMS.sigstore.json`
+across. Run `sha256sum -c` (and `cosign verify-blob` if you have it), then untar. The binary
+makes no network calls for `init`, `demo`, `run`, `verify`, `log`, `export` or `hook`.
+
+**Scope:** the binary carries the embedded on-ramp: tamper-evident, offline-verifiable
+storage and the linear judges. The Postgres + S3 Object Lock + KMS production backend
+and the ONNX transformer judges stay on the container and Helm paths below.
+
+**Build it yourself from a clone:** run `pnpm install`, then `pnpm build:publishable`, then
+`pnpm --filter @getpharos/cli build:standalone`. This needs [Bun](https://bun.sh) on PATH.
+The output is `packages/cli/dist-standalone/pharos`. To cross-compile, use
+`node packages/cli/build-standalone.mjs --target bun-darwin-arm64`.
+
 ## Try the demo from the image (no install)
 
 The API image also carries the `@getpharos/cli` bundle. Its entrypoint runs `pharos init &&

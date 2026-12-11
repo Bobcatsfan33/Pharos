@@ -36,3 +36,7 @@ evidence-bundle.json
 # appends it to .gitignore when it is missing.
 /pharos.yaml
 .pharos/
+
+# standalone CLI build output (packages/cli/build-standalone.mjs)
+packages/cli/.standalone/
+packages/cli/dist-standalone/
