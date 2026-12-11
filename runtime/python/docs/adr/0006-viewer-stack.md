@@ -5,7 +5,7 @@
 
 ## Context
 `keel view` must render a run's timeline, step drill-down, and cost rollup over the
-event log, with no SSR and no heavy build step blocking `pip install 'keel[viewer]'`.
+event log, with no SSR and no heavy build step blocking an install of the `viewer` extra.
 
 ## Decision
 FastAPI serves a small JSON API (run list, folded run detail, cost rollup, blob

@@ -36,10 +36,10 @@ not re-billed). That is the whole adapter: route model (and tool) calls through 
 | Adapter | Module | Live integration | What's intercepted | What's **not** (yet) |
 |---------|--------|------------------|--------------------|----------------------|
 | **CrewAI** | `keel.adapters.crewai` | `run_crew(agents, tasks, model=…)` — executes a crew live (the Phase-4 importer's next step) | each task's model calls, task→task dependencies | a custom Python tool's internal nondeterminism unless run through Pharos Runtime's tool gateway |
-| **LangGraph / LangChain** | `keel.adapters.langgraph` | `run_graph(node_fns, edges, model=…)`; `keel_chat_model()` (a `BaseChatModel`, needs `keel[langchain]`) | model calls made through the provided model; node graph as KIR | framework-internal control flow / state reducers Pharos Runtime doesn't drive |
-| **OpenAI Agents SDK** | `keel.adapters.sdk_agents` | `run_openai_agent(agent, model=…)` (needs `keel[openai]`) | the agentic loop's model turns + tool calls routed through Pharos Runtime | SDK-side tool execution not routed through the gateway |
-| **Anthropic SDK** | `keel.adapters.sdk_agents` | `run_anthropic_agent(system, tools, model=…)` (needs `keel[anthropic]`) | tool-use turns | same as above |
-| **Pydantic-AI** | `keel.adapters.pydantic_ai` | `run_pydantic_agent(agent, model=…)` (needs `keel[pydantic-ai]`) | the typed agent's model turns | validation/retry the framework runs out of band |
+| **LangGraph / LangChain** | `keel.adapters.langgraph` | `run_graph(node_fns, edges, model=…)`; `keel_chat_model()` (a `BaseChatModel`, needs `pharos-runtime[langchain]`) | model calls made through the provided model; node graph as KIR | framework-internal control flow / state reducers Pharos Runtime doesn't drive |
+| **OpenAI Agents SDK** | `keel.adapters.sdk_agents` | `run_openai_agent(agent, model=…)` (needs `pharos-runtime[openai]`) | the agentic loop's model turns + tool calls routed through Pharos Runtime | SDK-side tool execution not routed through the gateway |
+| **Anthropic SDK** | `keel.adapters.sdk_agents` | `run_anthropic_agent(system, tools, model=…)` (needs `pharos-runtime[anthropic]`) | tool-use turns | same as above |
+| **Pydantic-AI** | `keel.adapters.pydantic_ai` | `run_pydantic_agent(agent, model=…)` (needs `pharos-runtime[pydantic-ai]`) | the typed agent's model turns | validation/retry the framework runs out of band |
 
 Each adapter ships a SDK-free `reference_agent()` that is a real, runnable Pharos Runtime agent in
 that framework's shape — these are what the conformance suite proves in CI

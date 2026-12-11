@@ -15,8 +15,10 @@ offline with no API key. To use a real provider, drop `--mock` and pass
 ## 0. Install
 
 ```bash
-pip install keel              # core: SQLite + content-addressed blobs, zero services
-pip install 'keel[viewer]'    # adds the local trace viewer (FastAPI + a static SPA)
+# The distribution is `pharos-runtime` and it installs from this repository.
+# `pharos-runtime` is not on PyPI and `keel` on PyPI belongs to an unrelated project.
+pip install "pharos-runtime @ git+https://github.com/Bobcatsfan33/Pharos#subdirectory=runtime/python"            # core: SQLite + content-addressed blobs, zero services
+pip install "pharos-runtime[viewer] @ git+https://github.com/Bobcatsfan33/Pharos#subdirectory=runtime/python"    # adds the local trace viewer (FastAPI + a static SPA)
 ```
 
 By default Pharos Runtime writes its event log to `./keel.db` and blobs to `./blobs/`. Override
@@ -225,12 +227,12 @@ dependencies; anything it can't translate is reported, not silently dropped.
 
 The same code runs unchanged at scale — swapping a backend is a config line:
 
-- **Durable store**: `pip install 'keel[pg]'` and point the runtime at Postgres
+- **Durable store**: install the `pg` extra (`pip install "pharos-runtime[pg] @ git+https://github.com/Bobcatsfan33/Pharos#subdirectory=runtime/python"`) and point the runtime at Postgres
   (`PostgresEventStore`); the executor behaves identically to SQLite.
-- **Workers**: `LeasedRunLoop` + a `Scheduler` (in-memory or `keel[nats]` JetStream)
+- **Workers**: `LeasedRunLoop` + a `Scheduler` (in-memory or `pharos-runtime[nats]` JetStream)
   let any worker resume any run; a stolen lease + `(run_id, seq)` uniqueness mean a
   partition can't corrupt the log.
-- **Observability**: `pip install 'keel[otel]'` to export GenAI spans (run→step
+- **Observability**: install the `otel` extra to export GenAI spans (run→step
   nesting, token/cost attributes) to Datadog / Tempo / Jaeger.
 - **Governance**: wire a `PolicyEngine` (RBAC + rules) into the tool gateway —
   enforced at the boundary, not as prompt text — and run tools out-of-process under

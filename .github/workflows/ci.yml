@@ -294,6 +294,16 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      # Cheap and first: a committed conflict marker means a merge was resolved by hand and
+      # the resolution was never read back. One shipped in runtime/python/README.md.
+      # Only the `<<<<<<< ` and `>>>>>>> ` forms are matched: a bare `=======` is also a
+      # markdown setext heading underline, and a gate with false positives gets ignored.
+      - name: no committed merge-conflict markers (blocking)
+        run: |
+          if git grep -nE '^(<<<<<<<|>>>>>>>) ' -- .; then
+            echo "::error::merge-conflict markers are committed in the files listed above"
+            exit 1
+          fi
       - run: pnpm install --frozen-lockfile
       - name: eslint (blocking)
         run: pnpm lint
