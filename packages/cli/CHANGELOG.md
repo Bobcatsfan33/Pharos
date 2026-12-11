@@ -1,5 +1,33 @@
 # @getpharos/cli
 
+## 0.3.0
+
+From this release the CLI's version tracks the Pharos release tag rather than its own semver
+line. `pharos --version` is the first thing a user runs after `curl | sh`, and the number it
+prints has to match the release they downloaded and the `SHA256SUMS` they can verify against.
+The Homebrew formula asserts that equality in its `test do` block, so a divergence is a build
+failure rather than a cosmetic inconsistency.
+
+0.2.0 was versioned by changesets and never released; its entry below is the content of this
+release.
+
+## 0.2.0
+
+### Minor Changes
+
+- 99c7a0e: Ship `pharos` as a self-contained executable. `packages/cli/build-standalone.mjs` compiles the
+  existing bundle with `bun build --compile` and embeds the policy packs and judge models, so the
+  CLI runs with no Node, no npm and no network. Four platforms are built per `v*` tag and attached
+  to the GitHub Release under a cosign-signed `SHA256SUMS` with build provenance;
+  `scripts/install.sh` verifies before installing and never uses sudo.
+  
+  The embedded assets are located through a `PHAROS_STANDALONE_ASSETS_DIR` override that is
+  honoured **only** when the module URL is inside Bun's embedded filesystem, so the variable
+  cannot redirect packs or models in a normal install.
+  
+  This is the embedded on-ramp. The Postgres, S3 and KMS backend and the ONNX judges remain on the
+  container and Helm paths.
+
 ## 0.1.0
 
 ### Minor Changes

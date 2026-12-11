@@ -24,6 +24,35 @@ reserved for publishing the signed API assessment image through `image.yml`.
 > The `pharos` npm scope and PyPI name were taken, so the SDKs use the `getpharos` scope /
 > distribution name. The runtime uses the available `pharos-runtime` distribution name.
 
+## Distribution is GitHub Releases, not a registry
+
+Read this before anything below it, because it changes what the rest of this document is for.
+
+Every artifact a user needs reaches them as a **signed GitHub Release asset**:
+
+| Artifact | How it ships |
+|---|---|
+| `pharos` CLI, four platforms | `cli-binaries.yml`, under a cosign-signed `SHA256SUMS` with build provenance |
+| four npm tarballs | `release.yml`'s `release-assets` job, under `SHA256SUMS.packages` |
+| `getpharos` and `pharos-runtime` wheels and sdists | the same job and the same manifest |
+| container images | GHCR, signed, on `v*` tags only |
+| Helm chart | OCI, cosign-signed |
+
+A registry publish is **opt-in and off by default**:
+
+- npm is gated per package on `PHAROS_NPM_*_ENABLED`. Unset, each package is skipped loudly.
+- `getpharos` on PyPI is gated on `PHAROS_PYPI_ENABLED`. Unset, the step is skipped and the
+  job still builds, tests and `twine check`s the distributions.
+- There is **no** `pharos-runtime` PyPI step at all. That name is not ours on PyPI, so a
+  dormant step waiting to be switched on pointed at someone else's project.
+
+So a release succeeds with **zero registry setup**, and an air-gapped user installs from the
+release assets: `pip install ./pharos_runtime-*.whl`, or the CLI binary plus its manifest.
+
+The sections below describe the registry paths for the two names that are genuinely ours,
+`getpharos` on PyPI and `@getpharos/sdk` on npm. They are history and contingency, not the
+distribution plan.
+
 ## No-secrets model (read this first)
 
 **There are no publish secrets in this repository, and none may be added.** Both registries
