@@ -51,7 +51,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10.32.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           registry-url: "https://registry.npmjs.org"
@@ -134,7 +134,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10.32.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
@@ -171,7 +171,7 @@ jobs:
           for expected in getpharos-pdp-spec getpharos-sdk getpharos-middleware getpharos-cli getpharos- pharos_runtime-; do
             grep -q "$expected" SHA256SUMS.packages || { echo "::error::missing artifact $expected"; exit 1; }
           done
-      - uses: sigstore/cosign-installer@d58896d6a1865668819e1d91763c7751a165e159 # v3.9.2
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: keylessly sign the manifest
         working-directory: dist-release
         run: cosign sign-blob --yes --bundle SHA256SUMS.packages.sigstore.json SHA256SUMS.packages
@@ -180,7 +180,7 @@ jobs:
         with:
           subject-checksums: dist-release/SHA256SUMS.packages
       - name: attach them to the release
-        uses: softprops/action-gh-release@72f2c25fcb47643c292f7107632f7a47c1df5cd8 # v2.3.2
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           fail_on_unmatched_files: true
           files: |
