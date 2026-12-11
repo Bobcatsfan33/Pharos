@@ -30,8 +30,15 @@ export interface ShippedPack extends PolicyArtifact {
   judgeBindings?: PackJudgeBinding[];
 }
 
+// The standalone `pharos` binary (packages/cli/build-standalone.mjs) runs from Bun's embedded
+// filesystem, where `import.meta.url`-relative directories do not exist; its launcher extracts
+// the shipped policy packs to a private temp dir and names it here. Honoured only inside that binary
+// (an embedded `$bunfs` module URL), so the variable cannot redirect a normal install.
 /** The directory of shipped pack files. */
-export const DEFAULT_PACKS_DIR = fileURLToPath(new URL("../packs", import.meta.url));
+export const DEFAULT_PACKS_DIR =
+  import.meta.url.includes("/$bunfs/") && process.env.PHAROS_STANDALONE_ASSETS_DIR
+    ? join(process.env.PHAROS_STANDALONE_ASSETS_DIR, "packs")
+    : fileURLToPath(new URL("../packs", import.meta.url));
 
 export class PackLoadError extends Error {
   constructor(

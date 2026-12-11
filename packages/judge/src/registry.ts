@@ -10,8 +10,15 @@ import {
 import { type AsyncJudge, type LoadOnnxOptions, loadOnnxJudge } from "./onnxModel.js";
 import { loadManifest } from "./artifactStore.js";
 
+// The standalone `pharos` binary (packages/cli/build-standalone.mjs) runs from Bun's embedded
+// filesystem, where `import.meta.url`-relative directories do not exist; its launcher extracts
+// the shipped judge models to a private temp dir and names it here. Honoured only inside that binary
+// (an embedded `$bunfs` module URL), so the variable cannot redirect a normal install.
 /** The directory of committed, trained model artifacts shipped with the package. */
-export const DEFAULT_MODELS_DIR = fileURLToPath(new URL("../models", import.meta.url));
+export const DEFAULT_MODELS_DIR =
+  import.meta.url.includes("/$bunfs/") && process.env.PHAROS_STANDALONE_ASSETS_DIR
+    ? join(process.env.PHAROS_STANDALONE_ASSETS_DIR, "models")
+    : fileURLToPath(new URL("../models", import.meta.url));
 
 /**
  * The model registry: versioned judge models served per domain pack.

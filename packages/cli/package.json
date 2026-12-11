@@ -37,6 +37,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
+    "build:standalone": "node build.mjs && node build-standalone.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "smoke": "bash ../../scripts/cli-smoke.sh"
   },

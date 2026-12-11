@@ -40,3 +40,10 @@ evidence-bundle.json
 # appends it to .gitignore when it is missing.
 /pharos.yaml
 .pharos/
+
+# standalone CLI build output (packages/cli/build-standalone.mjs)
+packages/cli/.standalone/
+packages/cli/dist-standalone/
+# `bun build --compile` leaves an ~88 MB scratch file next to its working directory and does
+# not clean it up on every path. Never committable.
+*.bun-build

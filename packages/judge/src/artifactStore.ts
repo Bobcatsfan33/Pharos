@@ -39,7 +39,14 @@ export interface ModelManifest {
   models: Record<string, ModelManifestEntry>;
 }
 
-const MANIFEST_PATH = fileURLToPath(new URL("../models/manifest.json", import.meta.url));
+// The standalone `pharos` binary (packages/cli/build-standalone.mjs) runs from Bun's embedded
+// filesystem, where `import.meta.url`-relative directories do not exist; its launcher extracts
+// the shipped model manifest to a private temp dir and names it here. Honoured only inside that binary
+// (an embedded `$bunfs` module URL), so the variable cannot redirect a normal install.
+const MANIFEST_PATH =
+  import.meta.url.includes("/$bunfs/") && process.env.PHAROS_STANDALONE_ASSETS_DIR
+    ? join(process.env.PHAROS_STANDALONE_ASSETS_DIR, "models", "manifest.json")
+    : fileURLToPath(new URL("../models/manifest.json", import.meta.url));
 
 export function loadManifest(path: string = MANIFEST_PATH): ModelManifest {
   return JSON.parse(readFileSync(path, "utf8")) as ModelManifest;

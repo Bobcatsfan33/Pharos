@@ -1,0 +1,117 @@
+name: cli binaries
+# Standalone `pharos` executables (no Node, no npm) for linux and darwin on x64 and arm64,
+# attached to the GitHub Release for every v* tag, with SHA256SUMS, a keyless Sigstore bundle
+# for SHA256SUMS and build provenance. scripts/install.sh consumes exactly these assets.
+# Built once on one runner: `bun build --compile` cross-compiles every target.
+on:
+  push:
+    tags:
+      - "v*"
+  pull_request:
+    paths:
+      - "packages/cli/**"
+      - "packages/policy/**"
+      - "packages/judge/**"
+      - "scripts/install.sh"
+      - ".github/workflows/cli-binaries.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  BUN_VERSION: "1.4.5"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.32.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: npm install -g "bun@${BUN_VERSION}"
+      - name: build the bundle, then every standalone target
+        working-directory: packages/cli
+        run: |
+          set -euo pipefail
+          node build.mjs
+          mkdir -p ../../dist-cli
+          for t in linux-x64:linux-x86_64 linux-arm64:linux-aarch64 darwin-arm64:darwin-arm64 darwin-x64:darwin-x86_64; do
+            target="bun-${t%%:*}"; platform="${t##*:}"
+            stage="$(mktemp -d)"
+            node build-standalone.mjs --target "$target" --outfile "$stage/pharos"
+            cp ../../LICENSE ../../NOTICE "$stage/"
+            tar -czf "../../dist-cli/pharos-${platform}.tar.gz" -C "$stage" pharos LICENSE NOTICE
+          done
+      - name: the host binary runs the README path end to end
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"; tar -xzf dist-cli/pharos-linux-x86_64.tar.gz -C "$work"
+          cd "$(mktemp -d)"
+          "$work/pharos" init
+          "$work/pharos" demo
+          "$work/pharos" verify evidence-bundle.json
+          set +e
+          "$work/pharos" run -- git push --force origin main; test $? -eq 2 || { echo "::error::expected BLOCK (exit 2)"; exit 1; }
+      - name: checksums
+        working-directory: dist-cli
+        run: sha256sum pharos-*.tar.gz | tee SHA256SUMS
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+        if: startsWith(github.ref, 'refs/tags/v')
+      - name: keylessly sign SHA256SUMS
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: dist-cli
+        run: cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
+      - name: build provenance for every archive
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: dist-cli/SHA256SUMS
+      - name: attach to the GitHub Release (created if this tag has none yet)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            pre=""; case "$tag" in *-*) pre="--prerelease" ;; esac
+            gh release create "$tag" --verify-tag --generate-notes $pre
+          fi
+          gh release upload "$tag" dist-cli/* --clobber
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4
+        with:
+          name: pharos-cli-binaries
+          path: dist-cli/
+          if-no-files-found: error
+
+  installer-smoke:
+    name: installer smoke (${{ matrix.os }})
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+      - name: the README one-liner installs the release that was just published
+        env:
+          PHAROS_INSTALL_DIR: ${{ runner.temp }}/bin
+          PHAROS_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          PHAROS_VERSION="${GITHUB_REF_NAME#v}" sh scripts/install.sh
+          cd "$(mktemp -d)" && "${PHAROS_INSTALL_DIR}/pharos" init && "${PHAROS_INSTALL_DIR}/pharos" demo
