@@ -1,5 +1,9 @@
 node_modules/
 dist/
+# The compiled standalone CLI: a ~115 MB per-platform binary, built by
+# `pnpm --filter @getpharos/cli build:standalone` and published as a release asset, never
+# committed. It slipped into a docs commit once because `dist/` does not match this path.
+dist-standalone/
 .next/
 out/
 *.tsbuildinfo

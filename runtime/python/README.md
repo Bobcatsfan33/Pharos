@@ -27,7 +27,8 @@ model.
 ## See it (no API key, under 2 minutes)
 
 ```console
-$ pip install pharos-runtime
+$ pip install "getpharos @ git+https://github.com/Bobcatsfan33/Pharos#subdirectory=sdks/python" \
+            "pharos-runtime @ git+https://github.com/Bobcatsfan33/Pharos#subdirectory=runtime/python"
 $ python -m examples.crash_resume_demo
 
 Pharos Runtime — crash/resume signature demo
@@ -107,20 +108,15 @@ are the written contract in [`docs/DETERMINISM.md`](docs/DETERMINISM.md).
 ## Quickstart (no API key, under 2 minutes)
 
 ```bash
-pip install pharos-runtime             # SQLite + content-addressed blobs
-pip install 'pharos-runtime[viewer]'   # adds the local trace viewer
+# Installs straight from this repository: no PyPI account or package registry involved.
+# The runtime needs the matching SDK, so both come from the same source.
+pip install "getpharos @ git+https://github.com/Bobcatsfan33/Pharos#subdirectory=sdks/python" \
+            "pharos-runtime[viewer] @ git+https://github.com/Bobcatsfan33/Pharos#subdirectory=runtime/python"
 
-<<<<<<< HEAD
-pharos run --mock examples/research_pipeline.py   # durable, traced, budgeted — no key
-pharos ls                                         # list runs
-pharos show <run_id>                              # full event timeline
-pharos view                                       # the dashboard: runs/steps/prompts/tokens/$
-=======
 pharos-runtime run --mock examples/research_pipeline.py   # durable, traced, budgeted — no key
 pharos-runtime ls                                         # list runs
 pharos-runtime show <run_id>                              # full event timeline
-keel view                                       # the dashboard: runs/steps/prompts/tokens/$
->>>>>>> 40f16c3 (feat(ADOPT-A2d): getpharos CLI — pure-Python bundle verify, Node delegation, runtime script renamed to pharos-runtime)
+pharos-runtime view                                       # the dashboard: runs/steps/prompts/tokens/$
 ```
 
 The dashboard is a single-file SPA (no build step) styled like macOS and laid out
