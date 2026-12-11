@@ -20,7 +20,7 @@ package = false
 # (GHSA-xmj3-9gf7-h52w, fixed in 84.1.0). Constraints rather than dependencies: nothing here
 # imports them directly, so they stay transitive and only their floor moves.
 constraint-dependencies = [
-  "filelock>=4.2.1",
+  "filelock>=4.3.0",
   "setuptools>=84.1.0",
 ]
 
