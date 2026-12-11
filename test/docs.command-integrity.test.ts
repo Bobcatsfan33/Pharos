@@ -32,6 +32,23 @@ const WORKSPACE_GLOB_ROOTS = ["packages", "services", "apps", "sdks", "runtime"]
 const SCRIPT_REFERENCE =
   /(?:[\w.-]+\/)*scripts\/(?:[\w.-]+\/)?[\w.-]+\.(?:ts|mts|cts|mjs|cjs|js|py|sh)\b/g;
 
+/**
+ * Turns a matched reference into a repo-relative path to check, or `undefined` when the
+ * match is a third-party URL that this repository cannot verify.
+ *
+ * `raw.githubusercontent.com/<owner>/<repo>/<ref>/scripts/x.sh` and
+ * `github.com/<owner>/<repo>/blob/<ref>/scripts/x.sh` both carry a real path for our own
+ * repository, so the prefix is stripped and the rest is verified.
+ */
+function repoUrlToPath(ref: string): string | undefined {
+  if (!ref.includes(".com/") && !ref.includes(".org/")) return ref;
+  const ours =
+    /(?:raw\.githubusercontent\.com|github\.com)\/Bobcatsfan33\/Pharos\/(?:blob\/|refs\/heads\/)?[\w.-]+\/(scripts\/.*)$/.exec(
+      ref,
+    );
+  return ours ? ours[1] : undefined;
+}
+
 function markdownFiles(dir: string, acc: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
@@ -77,7 +94,14 @@ describe("documentation command integrity", () => {
       const lines = readFileSync(doc, "utf8").split("\n");
       lines.forEach((line, index) => {
         for (const match of line.matchAll(SCRIPT_REFERENCE)) {
-          const ref = match[0];
+          const raw = match[0];
+          // A URL is not a filesystem path, and the pattern's `host/` prefix happily
+          // swallows one. Our own raw/blob URLs still have to resolve -- a doc that curls
+          // a script we deleted is exactly the defect this suite exists to catch -- so the
+          // repository prefix is stripped and the remainder is checked. Someone else's URL
+          // is not ours to verify.
+          const ref = repoUrlToPath(raw);
+          if (ref === undefined) continue;
           // A reference resolves if it exists relative to the repo root, to the
           // document's own directory, or to any workspace package root (the cwd a
           // `pnpm --filter <pkg> exec …` command documents).
@@ -86,7 +110,7 @@ describe("documentation command integrity", () => {
             ...roots.map((root) => resolve(root, ref)),
           ];
           if (!candidates.some(isFile)) {
-            broken.push(`${relative(repoRoot, doc)}:${index + 1} -> ${ref}`);
+            broken.push(`${relative(repoRoot, doc)}:${index + 1} -> ${raw}`);
           }
         }
       });
