@@ -52,6 +52,32 @@ jobs:
           pip show getpharos | grep -i '^version'
           python -c "import pharos_sdk; from pharos_sdk import PharosClient, govern_tool, PharosBlockedError; print('ok getpharos', pharos_sdk.__name__)"
 
+  git-runtime:
+    name: git — the runtime README's pip install from this repo imports and runs
+    # `pharos-runtime` on PyPI is NOT ours, so the documented install is a git subdirectory
+    # install. That is a README claim, so it gets executed here like every other surface.
+    # No registry account and no publish is involved, which is the point.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      # The README names the default branch; this pins the same URL to the commit under test,
+      # so the job proves the tree being reviewed rather than whatever main happens to be.
+      - name: install both distributions straight from the repository, as the README documents
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK="$(mktemp -d)"
+          python -m venv "$WORK/venv"
+          "$WORK/venv/bin/pip" install \
+            "getpharos @ git+https://github.com/${GITHUB_REPOSITORY}@${GITHUB_SHA}#subdirectory=sdks/python" \
+            "pharos-runtime @ git+https://github.com/${GITHUB_REPOSITORY}@${GITHUB_SHA}#subdirectory=runtime/python"
+          "$WORK/venv/bin/python" -c "import pharos_sdk, pharos_runtime; print('ok', pharos_sdk.__name__, pharos_runtime.__name__)"
+          "$WORK/venv/bin/pharos-runtime" --help > /dev/null
+          echo "installed from git: $("$WORK/venv/bin/pip" show pharos-runtime | sed -n 's/^Version: //p')"
+
   npm-cli:
     name: npm — npx @getpharos/cli@latest reaches a verified chain
     # @getpharos/cli is NOT on npm yet; publishing it is a maintainer action (docs/PUBLISHING.md).
