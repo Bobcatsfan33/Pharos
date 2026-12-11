@@ -1,0 +1,79 @@
+# Weekly alarm for dated human attestations: the readiness assessment and time-boxed
+# npm-audit exceptions. Neither is renewable by automation -- they are signatures -- so the
+# only useful machine behaviour is to notice early and name the owner.
+#
+# This exists because an accepted risk in the threat model carried a next-look date that had
+# already passed when it was written, and nothing noticed for ten months. A weekly schedule
+# turns an expiry into a calendar event instead of something found by accident.
+#
+# It opens exactly one issue and comments on it thereafter, so a long-running expiry does not
+# generate a weekly pile of duplicates.
+name: expiry alarm
+
+on:
+  schedule:
+    - cron: "41 7 * * 1"
+  workflow_dispatch:
+    inputs:
+      warn-days:
+        description: "Days of warning to require"
+        default: "14"
+
+permissions:
+  contents: read
+
+jobs:
+  expiries:
+    name: dated attestations have at least 14 days left
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: scan every dated attestation
+        id: scan
+        run: |
+          set -o pipefail
+          # The script's exit code is the signal, so it must not be swallowed by a pipe.
+          set +e
+          python3 scripts/check-expiries.py --warn-days "${WARN_DAYS}" > report.md 2> scan.err
+          status=$?
+          set -e
+          cat report.md
+          cat scan.err >&2 || true
+          if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then
+            echo "::error::check_expiries.py failed to run (exit $status)"
+            exit 1
+          fi
+          echo "due=$([ "$status" -eq 2 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+        env:
+          WARN_DAYS: ${{ inputs.warn-days || '14' }}
+      - name: open or update the alarm issue
+        if: steps.scan.outputs.due == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TITLE: "Dated attestations are expiring or expired"
+        run: |
+          set -euo pipefail
+          {
+            echo "A dated attestation in this repository needs a person. Automation cannot renew these:"
+            echo "they are signatures, and the standing rule is to never extend an expiry."
+            echo
+            cat report.md
+            echo
+            echo "_Raised by the weekly expiry alarm. Re-run: \`gh workflow run expiry-alarm.yml\`._"
+          } > body.md
+          existing="$(gh issue list --state open --search "$TITLE in:title" --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file body.md
+            echo "commented on #$existing"
+          else
+            gh issue create --title "$TITLE" --body-file body.md
+          fi
+      - name: fail the run so the alarm is visible in the checks list
+        if: steps.scan.outputs.due == 'true'
+        run: |
+          echo "::error::a dated attestation is within the warning window — see the issue just filed"
+          exit 1
