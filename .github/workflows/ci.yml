@@ -86,7 +86,7 @@ jobs:
             echo "production rendered with no declared TLS terminator"
             exit 1
           fi
-          if ! printf '%s' "$out" | grep -q 'production requires a declared TLS terminator'; then
+          if ! grep -q 'production requires a declared TLS terminator' <<<"$out"; then
             echo "render failed, but not on the TLS terminator guard:"
             printf '%s\n' "$out"
             exit 1
@@ -108,7 +108,7 @@ jobs:
             echo "ingress rendered with no TLS secret"
             exit 1
           fi
-          printf '%s' "$out" | grep -q 'never be exposed over cleartext'
+          grep -q 'never be exposed over cleartext' <<<"$out"
       - name: an external terminator must be declared by name, and renders no Ingress
         # The escape hatch for a mesh/LB this chart does not manage. It must be a
         # positive declaration naming the owner, not merely the absence of an Ingress.
@@ -168,7 +168,7 @@ jobs:
             echo "production unexpectedly rendered with the local development KMS"
             exit 1
           fi
-          if ! printf '%s' "$out" | grep -q 'production deployments require config.kmsProvider=aws-kms'; then
+          if ! grep -q 'production deployments require config.kmsProvider=aws-kms' <<<"$out"; then
             echo "render failed, but not on the production KMS posture guard:"
             printf '%s\n' "$out"
             exit 1
@@ -294,6 +294,24 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      # actionlint parses every workflow and runs shellcheck over each `run:` block. It is here
+      # because running it by hand found, in one afternoon: `macos-13` (a retired runner label,
+      # so a job that could never schedule while the workflow still reported success for its
+      # other legs), five `grep -q` pipelines that can SIGPIPE their producer under
+      # `set -o pipefail` and fail a gate whose assertion passed, and two unused loop counters.
+      # Pinned to a release, because an unpinned linter is a workflow that breaks on someone
+      # else's schedule.
+      - name: actionlint — workflows parse, and their shell is sane (blocking)
+        run: |
+          set -euo pipefail
+          VERSION=1.7.12
+          SHA256=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+          curl --proto '=https' --tlsv1.2 -fsSL -o actionlint.tar.gz \
+            "https://github.com/rhysd/actionlint/releases/download/v${VERSION}/actionlint_${VERSION}_linux_amd64.tar.gz"
+          echo "${SHA256}  actionlint.tar.gz" | sha256sum -c -
+          tar -xzf actionlint.tar.gz actionlint
+          ./actionlint -color
+
       # Cheap and first: a committed conflict marker means a merge was resolved by hand and
       # the resolution was never read back. One shipped in runtime/python/README.md.
       # Only the `<<<<<<< ` and `>>>>>>> ` forms are matched: a bare `=======` is also a
@@ -404,7 +422,7 @@ jobs:
             -e MINIO_ROOT_USER=pharos -e MINIO_ROOT_PASSWORD=pharos_local_dev \
             -v "$RUNNER_TEMP/minio-data:/data" \
             cgr.dev/chainguard/minio@sha256:4cf4831a2bbcf13ddca09c1cbcc9faff716dd3c4247e0babc32864b8ee8e0034 server /data
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             if curl -sf http://localhost:9010/minio/health/ready; then echo "minio ready"; break; fi
             sleep 2
           done
@@ -414,7 +432,7 @@ jobs:
       - name: Start KMS emulator (nsmithuk/local-kms)
         run: |
           docker run -d --name local-kms -p 8088:8080 nsmithuk/local-kms:latest@sha256:e070866476b20973a9e23a9b636204b7a222e4169a6e03198d27b80d47ed28e3
-          for i in $(seq 1 20); do
+          for _ in $(seq 1 20); do
             if curl -s -o /dev/null http://localhost:8088; then echo "kms ready"; break; fi
             sleep 1
           done
@@ -446,6 +464,10 @@ jobs:
       - name: integration tests must run, not skip
         if: always()
         run: |
+          # shellcheck disable=SC2016
+          # Not a shell expansion: the single quotes deliberately wrap a JavaScript program for
+          # `node -e`, where ${...} is a template literal. Double quotes would let the shell
+          # eat it. A permanent false positive, not a deferred finding.
           node -e '
             const r = require("./vitest-report.json");
             const skipped = (r.numPendingTests ?? 0) + (r.numTodoTests ?? 0);
@@ -495,6 +517,9 @@ jobs:
       - name: embedded tests must run, not skip
         if: always()
         run: |
+          # shellcheck disable=SC2016
+          # Same false positive as the integration gate above: ${...} inside these single
+          # quotes is JavaScript, not shell.
           node -e '
             const r = require("./vitest-embedded-report.json");
             const skipped = r.numPendingTests + r.numTodoTests;
@@ -633,7 +658,7 @@ jobs:
               echo "note: $(git show -s --format='%h %s' "$c") authored by $author — DCO exempt"
               continue
             fi
-            if ! git show -s --format=%B "$c" | grep -qiE '^Signed-off-by: .+ <.+@.+>'; then
+            if ! grep -qiE '^Signed-off-by: .+ <.+@.+>' <<<"$(git show -s --format=%B "$c")"; then
               echo "::error::commit $(git show -s --format='%h %s' "$c") is missing a Signed-off-by line"
               missing=1
             fi
