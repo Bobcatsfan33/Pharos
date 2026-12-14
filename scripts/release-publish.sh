@@ -29,7 +29,10 @@ cd "$(dirname "$0")/.."
 DRY_RUN=0
 [ "${1:-}" = "--dry-run" ] && DRY_RUN=1
 
-WORK="$(mktemp -d -t pharos-release)"
+# Portable: BSD mktemp treats `-t` as a prefix, GNU requires XXXXXX in the template, so
+# `-t pharos-release` works on macOS and dies on Linux with "too few X's in template". It did
+# exactly that in the v0.3.0 release, having passed every local rehearsal on a Mac.
+WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 # Repository variable that must be "true" before CI may publish each package. Set after the
