@@ -96,8 +96,12 @@ jobs:
           python-version: "3.11"
       - name: hermetic SDK tests
         working-directory: sdks/python
+        # cryptography is the `getpharos[verify]` extra. Without it every bundle-verification
+        # test in test_verify.py raises ModuleNotFoundError, which is how this step failed on
+        # the v0.3.0 tag: those tests arrived in #294, after v0.2.0, so no release had reached
+        # them before. ci.yml's python-sdk job already installs it for the same reason.
         run: |
-          pip install pytest
+          pip install pytest 'cryptography>=42'
           PYTHONPATH=. python -m pytest tests/ -q
       - name: build sdist + wheel
         working-directory: sdks/python
@@ -160,6 +164,21 @@ jobs:
           python -m build --outdir dist-release sdks/python
           python -m build --outdir dist-release runtime/python
           twine check dist-release/*.whl dist-release/*.tar.gz
+      # A tarball that packs is not a tarball that works. v0.3.0 shipped
+      # getpharos-cli-0.3.0.tgz at 7 KB containing only package.json, README and LICENSE,
+      # because the CLI was never built in this job and `files: ["dist"]` matched nothing.
+      # Presence was checked; contents were not. Now they are.
+      - name: every npm tarball must carry the code it claims to ship
+        run: |
+          set -euo pipefail
+          for tgz in dist-release/*.tgz; do
+            count="$(tar -tzf "$tgz" | grep -c '^package/dist/' || true)"
+            echo "$(basename "$tgz"): $count dist entries"
+            if [ "$count" -eq 0 ]; then
+              echo "::error::$(basename "$tgz") contains no package/dist/ — it was packed before it was built"
+              exit 1
+            fi
+          done
       - name: one manifest over every artifact
         working-directory: dist-release
         run: |

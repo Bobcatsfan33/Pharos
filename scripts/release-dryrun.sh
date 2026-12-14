@@ -148,8 +148,9 @@ publish_to_local() {
 }
 
 note "build the publishable packages"
+# One command, shared with release.yml. The CLI used to be built here and nowhere else, so the
+# dry-run packed a complete CLI tarball while the release packed one with no dist at all.
 pnpm build:publishable >/dev/null
-pnpm --filter @getpharos/cli build >/dev/null
 echo "   built"
 
 for entry in "${NPM_PACKAGES[@]}"; do
