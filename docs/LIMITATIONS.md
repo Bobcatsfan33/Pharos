@@ -380,32 +380,42 @@ no decision by default so Claude Code's own permission rules still apply.
   used the locally built bundle for the same reason.
 - Embedded storage posture applies (§8): tamper-evident, offline-verifiable, not WORM.
 
-## 12. The CLI and three npm packages are not published yet, so the `npx` quickstart only works from a clone
+## 12. There is no registry install path: npm and PyPI are not distribution channels here
 
-**What is true as of 2026-11-23.** `@getpharos/sdk` is on npm at `0.2.0` and installs clean.
-`@getpharos/cli`, `@getpharos/middleware`, `@getpharos/pdp-spec` and the `pharos-runtime`
-wheel have never been published.
+**What is true as of 2026-12-15.** This is a deliberate posture, not a backlog item, so it is
+recorded as a limitation rather than a gap. Distribution is GitHub Releases, GHCR images and
+OCI Helm charts. Every registry publish is opt-in and switched off.
 
-- **`npx @getpharos/cli ...`** — every `npx` line in the README, in
-  `packages/cli/README.md`, and in the Claude Code hook install **fails outside this
-  repository**: the package does not exist on npm. From a clone the same commands work through
-  the locally built bundle, which is what `scripts/cli-smoke.sh` and the recorded transcripts
-  use, and what the measured numbers come from.
-- **`@getpharos/sdk@0.2.0` is healthy, but the next version is not releasable alone.** Since
-  the single-schema-source change the SDK imports `@getpharos/pdp-spec`, so `0.3.0` cannot be
-  published until the spec package is. `0.2.0` predates that and has no dependencies.
-- **Why it is not simply fixed.** npm attaches a trusted publisher to a package that already
-  exists, so the first publish of each new name cannot come from CI under this repository's
-  no-tokens posture ([npm/cli#8544](https://github.com/npm/cli/issues/8544)). It is a
-  maintainer action with 2FA, in the dependency order in
-  [`scripts/release-order.sh`](../scripts/release-order.sh).
-- **The rehearsal is real.** `pnpm release:dry-run -- --local-registry` publishes every
-  artifact to a throwaway registry in that order and installs each one from its own tarball,
-  so the order is proven before anything irreversible happens. It reports a package needing an
-  unpublished dependency as `BLOCKED`, never as a regression of a published version.
+- **The CLI ships as a signed binary, and that path works today.** `curl | sh` through
+  [`scripts/install.sh`](../scripts/install.sh) resolves the latest release, verifies
+  `SHA256SUMS` against its keyless Sigstore bundle, and installs without sudo. Four platforms
+  are built per `v*` tag and smoke-tested by `installer-smoke` on four runners, which also
+  publishes the measured init+demo+verify time. Homebrew installs the same binary.
+- **`npm install @getpharos/cli` does not work and is not meant to.** The package has never
+  been published, the README no longer offers an `npx` path, and the published npm tarball is
+  a release asset for people who want to vendor it, not a registry artifact.
+- **The one stale registry artifact is `@getpharos/sdk@0.2.0`.** It is real, installs clean,
+  and predates the single-schema-source change, so it has no `@getpharos/pdp-spec` dependency.
+  Anyone who runs `npm install @getpharos/sdk` today gets that older version rather than
+  0.3.x. The current SDK is on the release as a tarball. Publishing 0.3.x would need
+  `@getpharos/pdp-spec` published first, and the first publish of a new npm name cannot come
+  from CI under the no-tokens posture, because npm attaches a trusted publisher to a package
+  that already exists ([npm/cli#8544](https://github.com/npm/cli/issues/8544)).
+- **The Python runtime installs from git, not PyPI.** `pharos-runtime` is not a name we own
+  there, and `keel` on PyPI belongs to an unrelated project, so both the runtime README and the
+  Quickstart install by git subdirectory. `getpharos` on PyPI is ours and current.
+- **Air-gapped users take the release assets.** Both wheels, both sdists and all four npm
+  tarballs are attached to each release under one cosign-signed manifest, so
+  `pip install ./pharos_runtime-*.whl` works from an internal mirror with no registry at all.
 
-Tracked as [#344](https://github.com/Bobcatsfan33/Pharos/issues/344). Delete this section when
-the packages are published and the `npx` lines are true for everyone.
+One defect to know about: **`getpharos-cli-0.3.0.tgz` on the v0.3.0 release is empty** — 7 KB of
+`package.json`, `README.md` and `LICENSE` with no code, because the CLI was packed before it was
+built ([#404](https://github.com/Bobcatsfan33/Pharos/issues/404)). v0.3.1 supersedes it, and
+both release surfaces now re-download what they published and fail if any tarball carries no
+compiled output. The v0.3.0 binaries, images and other tarballs are unaffected and verified.
+
+Tracked as [#344](https://github.com/Bobcatsfan33/Pharos/issues/344). Delete this section if
+registry publishing ever becomes the distribution plan again.
 
 ---
 
