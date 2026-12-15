@@ -90,6 +90,47 @@ jobs:
             gh release create "$tag" --verify-tag --generate-notes $pre
           fi
           gh release upload "$tag" dist-cli/* --clobber
+
+      # Read the release back and check payload, not presence. `gh release upload` succeeding
+      # says the bytes left here; it says nothing about what the release serves. v0.3.0 shipped
+      # an empty @getpharos/cli tarball because the release checked presence and never
+      # contents, so every release surface now re-downloads and inspects what it published.
+      - name: the published binaries are real and match the signed manifest (blocking)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          work="$(mktemp -d)"
+          gh release download "$tag" --dir "$work" \
+            --pattern 'pharos-*.tar.gz' --pattern 'SHA256SUMS'
+
+          for platform in linux-x86_64 linux-aarch64 darwin-arm64 darwin-x86_64; do
+            archive="$work/pharos-${platform}.tar.gz"
+            if [ ! -s "$archive" ]; then
+              echo "::error::pharos-${platform}.tar.gz is absent or empty on the release"
+              exit 1
+            fi
+            # Extract and stat rather than parse `tar -tv`: the size column moves between BSD
+            # and GNU tar, and a guard that is itself platform-fragile is no guard at all.
+            rm -rf "$work/x" && mkdir -p "$work/x"
+            tar -xzf "$archive" -C "$work/x" pharos 2>/dev/null || {
+              echo "::error::pharos-${platform}.tar.gz carries no pharos executable"
+              tar -tzf "$archive" || true
+              exit 1
+            }
+            bytes="$(wc -c < "$work/x/pharos" | tr -d ' ')"
+            if [ "$bytes" -lt 20000000 ]; then
+              echo "::error::pharos in pharos-${platform}.tar.gz is only ${bytes} B — the binary embeds the packs and judge models, so a real one is far larger"
+              exit 1
+            fi
+            echo "pharos-${platform}.tar.gz: pharos is ${bytes} B"
+          done
+
+          # The round trip must still satisfy the manifest signed before upload.
+          cd "$work" && sha256sum -c SHA256SUMS
+          echo "every published archive matches the signed SHA256SUMS"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4
         with:
           name: pharos-cli-binaries
@@ -116,4 +157,25 @@ jobs:
         run: |
           set -euo pipefail
           PHAROS_VERSION="${GITHUB_REF_NAME#v}" sh scripts/install.sh
-          cd "$(mktemp -d)" && "${PHAROS_INSTALL_DIR}/pharos" init && "${PHAROS_INSTALL_DIR}/pharos" demo
+          cd "$(mktemp -d)"
+          # Timed so the README's hero claim is a CI measurement rather than a laptop number.
+          # Install is excluded deliberately: it is a ~45 MB download whose time is the
+          # network's, not the product's, and a claim that moves with GitHub's CDN is not a
+          # claim worth printing. This measures the work.
+          # python3, not `date +%s%N`: %N is a GNU extension, and while the current macOS
+          # date happens to honour it, this job runs on macos-15 and macos-15-intel and a
+          # timer that silently degrades there would publish a nonsense number.
+          now_ms() { python3 -c 'import time; print(int(time.time() * 1000))'; }
+          start="$(now_ms)"
+          "${PHAROS_INSTALL_DIR}/pharos" init
+          "${PHAROS_INSTALL_DIR}/pharos" demo
+          "${PHAROS_INSTALL_DIR}/pharos" verify evidence-bundle.json
+          elapsed_ms=$(( $(now_ms) - start ))
+          echo "init+demo+verify on ${{ matrix.os }}: ${elapsed_ms} ms"
+          echo "init+demo+verify on \`${{ matrix.os }}\`: **${elapsed_ms} ms**" >> "$GITHUB_STEP_SUMMARY"
+          # A generous ceiling: this is a regression tripwire, not a benchmark. Locally the
+          # same three commands take 328-502 ms on an Apple M2.
+          if [ "$elapsed_ms" -gt 15000 ]; then
+            echo "::error::init+demo+verify took ${elapsed_ms} ms (ceiling 15000 ms)"
+            exit 1
+          fi

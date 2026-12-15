@@ -213,6 +213,59 @@ jobs:
             dist-release/SHA256SUMS.packages
             dist-release/SHA256SUMS.packages.sigstore.json
 
+      # The guard that would have caught v0.3.0. The pre-upload check in this job inspects the
+      # LOCAL tarballs; this one re-downloads what the release actually serves and inspects
+      # that. Both are needed: the first fails the release before anything is published, the
+      # second catches a bad upload, and only the second describes what a user receives.
+      - name: the published release serves what it claims (blocking)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          # Exactly the eight artifacts SHA256SUMS.packages covers. Deliberately not a bare
+          # `*.tar.gz`, which would also drag down ~190 MB of platform binaries that this
+          # manifest does not cover and cli-binaries.yml verifies separately.
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$work" \
+            --pattern '*.tgz' --pattern '*.whl' \
+            --pattern 'getpharos-*.tar.gz' --pattern 'pharos_runtime-*.tar.gz' \
+            --pattern 'SHA256SUMS.packages'
+
+          # Every npm tarball must carry compiled output. This is exactly what v0.3.0 shipped
+          # without: getpharos-cli-0.3.0.tgz was 7 KB of package.json, README and LICENSE.
+          for name in getpharos-pdp-spec getpharos-sdk getpharos-middleware getpharos-cli; do
+            tgz="$(find "$work" -name "${name}-*.tgz" -print -quit)"
+            if [ -z "$tgz" ] || [ ! -s "$tgz" ]; then
+              echo "::error::${name} tarball is absent or empty on the release"
+              exit 1
+            fi
+            count="$(tar -tzf "$tgz" | grep -c '^package/dist/' || true)"
+            if [ "$count" -eq 0 ]; then
+              echo "::error::$(basename "$tgz") contains no package/dist/ — it was packed before it was built"
+              tar -tzf "$tgz" || true
+              exit 1
+            fi
+            echo "$(basename "$tgz"): $count dist entries"
+          done
+
+          # Every wheel must be a readable zip with real module content, not an empty shell.
+          # python3's zipfile rather than `unzip`, which is not guaranteed on every runner --
+          # a guard that can fail for want of a tool is a guard that gets disabled.
+          for whl in "$work"/*.whl; do
+            files="$(python3 -c 'import sys,zipfile; print(sum(1 for n in zipfile.ZipFile(sys.argv[1]).namelist() if n.endswith(".py")))' "$whl")"
+            if [ "$files" -eq 0 ]; then
+              echo "::error::$(basename "$whl") contains no Python modules"
+              exit 1
+            fi
+            echo "$(basename "$whl"): $files python files"
+          done
+
+          # And the round trip must satisfy the whole manifest that was signed before upload,
+          # every line of it, not a filtered subset.
+          cd "$work" && sha256sum -c SHA256SUMS.packages
+          echo "every published artifact matches the signed manifest"
+
   runtime-package:
     needs: release-channel
     if: needs.release-channel.outputs.publish_sdks == 'true'

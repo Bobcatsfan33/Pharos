@@ -49,7 +49,7 @@ empty project with npm, and runs every command below. Numbers and the full trans
 [docs/adoption/](docs/adoption/). `@getpharos/cli` is not on npm yet — publishing it is the
 one remaining maintainer step — so until then the same path runs from a clone with
 `pnpm --filter @getpharos/cli build`
-([LIMITATIONS §12](docs/LIMITATIONS.md#12-the-cli-and-three-npm-packages-are-not-published-yet-so-the-npx-quickstart-only-works-from-a-clone)).
+([LIMITATIONS §12](docs/LIMITATIONS.md#12-there-is-no-registry-install-path-npm-and-pypi-are-not-distribution-channels-here)).
 
 Then govern the things a coding agent actually does:
 
