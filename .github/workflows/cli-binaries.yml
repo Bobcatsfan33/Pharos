@@ -157,4 +157,25 @@ jobs:
         run: |
           set -euo pipefail
           PHAROS_VERSION="${GITHUB_REF_NAME#v}" sh scripts/install.sh
-          cd "$(mktemp -d)" && "${PHAROS_INSTALL_DIR}/pharos" init && "${PHAROS_INSTALL_DIR}/pharos" demo
+          cd "$(mktemp -d)"
+          # Timed so the README's hero claim is a CI measurement rather than a laptop number.
+          # Install is excluded deliberately: it is a ~45 MB download whose time is the
+          # network's, not the product's, and a claim that moves with GitHub's CDN is not a
+          # claim worth printing. This measures the work.
+          # python3, not `date +%s%N`: %N is a GNU extension, and while the current macOS
+          # date happens to honour it, this job runs on macos-15 and macos-15-intel and a
+          # timer that silently degrades there would publish a nonsense number.
+          now_ms() { python3 -c 'import time; print(int(time.time() * 1000))'; }
+          start="$(now_ms)"
+          "${PHAROS_INSTALL_DIR}/pharos" init
+          "${PHAROS_INSTALL_DIR}/pharos" demo
+          "${PHAROS_INSTALL_DIR}/pharos" verify evidence-bundle.json
+          elapsed_ms=$(( $(now_ms) - start ))
+          echo "init+demo+verify on ${{ matrix.os }}: ${elapsed_ms} ms"
+          echo "init+demo+verify on \`${{ matrix.os }}\`: **${elapsed_ms} ms**" >> "$GITHUB_STEP_SUMMARY"
+          # A generous ceiling: this is a regression tripwire, not a benchmark. Locally the
+          # same three commands take 328-502 ms on an Apple M2.
+          if [ "$elapsed_ms" -gt 15000 ]; then
+            echo "::error::init+demo+verify took ${elapsed_ms} ms (ceiling 15000 ms)"
+            exit 1
+          fi
