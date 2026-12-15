@@ -1,5 +1,15 @@
 # @getpharos/cli
 
+## 0.3.1
+
+### Patch Changes
+
+- Ship the compiled CLI in the published tarball. `build:publishable` did not build
+  `@getpharos/cli`, so `files: ["dist"]` matched nothing and the v0.3.0 release asset was 7 KB of
+  `package.json`, `README.md` and `LICENSE` with no code in it. The build command now covers the
+  CLI, the release rehearsal calls that one command instead of building the CLI separately, and
+  the release fails if any published tarball carries no `package/dist/` entries.
+
 ## 0.3.0
 
 From this release the CLI's version tracks the Pharos release tag rather than its own semver
