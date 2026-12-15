@@ -43,7 +43,7 @@
   },
   "dependencies": {
     "@fastify/cors": "^11.4.1",
-    "fastify": "^5.12.8"
+    "fastify": "^5.12.9"
   },
   "devDependencies": {
     "@pharos/api": "workspace:*",
