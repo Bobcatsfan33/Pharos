@@ -65,7 +65,13 @@ The image is signed and carries an SBOM attestation, both verifiable with `cosig
 tags only, and is currently **linux/amd64 only** — on arm64 add `--platform linux/amd64`
 ([#400](https://github.com/Bobcatsfan33/Pharos/issues/400)).
 
-Or `brew install bobcatsfan33/pharos/pharos`, which installs the same signed binary.
+Or Homebrew, which installs the same signed binary:
+
+```bash
+brew tap bobcatsfan33/pharos
+brew trust bobcatsfan33/pharos   # Homebrew 7 warns on untrusted third-party taps
+brew install pharos
+```
 
 Then govern the things a coding agent actually does:
 
