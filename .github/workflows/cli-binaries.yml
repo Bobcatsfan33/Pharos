@@ -179,3 +179,83 @@ jobs:
             echo "::error::init+demo+verify took ${elapsed_ms} ms (ceiling 15000 ms)"
             exit 1
           fi
+
+  bump-tap:
+    name: bump the Homebrew tap
+    needs: installer-smoke
+    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      # Runs only after installer-smoke has passed on all four platforms, so the tap is never
+      # pointed at a release whose binaries have not been proven to install and run.
+      #
+      # PHAROS_TAP_TOKEN is a fine-grained PAT with contents:write on Bobcatsfan33/homebrew-pharos
+      # ONLY. GITHUB_TOKEN cannot reach another repository, and the repository's no-secrets rule
+      # is about registry credentials -- there is no OIDC trusted-publishing equivalent for
+      # pushing a commit to a second repo. Unset, the job skips loudly rather than failing the
+      # release, because a stale tap is an inconvenience and a failed release is not.
+      - name: bump Formula/pharos.rb to this tag
+        env:
+          TAP_TOKEN: ${{ secrets.PHAROS_TAP_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+
+          if [ -z "${TAP_TOKEN:-}" ]; then
+            echo "::warning::PHAROS_TAP_TOKEN is not set — the tap still points at its previous"
+            echo "::warning::release. Set it (fine-grained PAT, contents:write on"
+            echo "::warning::Bobcatsfan33/homebrew-pharos only) to automate this."
+            exit 0
+          fi
+
+          # The hashes come from the release's own SHA256SUMS, which cli-binaries.yml signed
+          # with cosign minutes ago. Recomputing them here would be a second opinion about the
+          # same bytes; reading the manifest keeps one source of truth.
+          work="$(mktemp -d)"
+          gh release download "${GITHUB_REF_NAME}" --dir "$work" --pattern 'SHA256SUMS'
+          sum() { awk -v f="pharos-$1.tar.gz" '$2 == f || $2 == "./" f { print $1 }' "$work/SHA256SUMS"; }
+
+          for platform in darwin-arm64 darwin-x86_64 linux-aarch64 linux-x86_64; do
+            if [ -z "$(sum "$platform")" ]; then
+              echo "::error::SHA256SUMS has no entry for pharos-${platform}.tar.gz"
+              exit 1
+            fi
+          done
+
+          git -c credential.helper= \
+            clone "https://x-access-token:${TAP_TOKEN}@github.com/Bobcatsfan33/homebrew-pharos.git" "$work/tap"
+          cd "$work/tap"
+
+          python3 - "$version" \
+            "$(sum darwin-arm64)" "$(sum darwin-x86_64)" \
+            "$(sum linux-aarch64)" "$(sum linux-x86_64)" <<'PY'
+          import re, sys
+          version, d_arm, d_x86, l_arm, l_x86 = sys.argv[1:6]
+          path = "Formula/pharos.rb"
+          s = open(path).read()
+          s = re.sub(r"/download/v[0-9][^/]*/", f"/download/v{version}/", s)
+          s = re.sub(r'assert_match "[0-9][^"]*"', f'assert_match "{version}"', s)
+          for asset, digest in (("darwin-arm64", d_arm), ("darwin-x86_64", d_x86),
+                                ("linux-aarch64", l_arm), ("linux-x86_64", l_x86)):
+              s = re.sub(rf'(pharos-{asset}\.tar\.gz"\s*\n\s*sha256 ")[0-9a-f]{{64}}',
+                         rf"\g<1>{digest}", s)
+          open(path, "w").write(s)
+          assert s.count(f"/download/v{version}/") == 4, "expected four URLs at this version"
+          assert len(re.findall(r"sha256 \"[0-9a-f]{64}\"", s)) == 4, "expected four digests"
+          PY
+
+          if git diff --quiet; then
+            echo "tap already at ${version}"
+            exit 0
+          fi
+          git -c user.name="Bobcatsfan33" -c user.email="269819516+Bobcatsfan33@users.noreply.github.com" \
+            commit -s -am "pharos ${version}
+
+          Bumped by Pharos cli-binaries.yml run ${GITHUB_RUN_ID} after installer-smoke passed on
+          all four platforms. The sha256 values are the release's own cosign-signed SHA256SUMS."
+          git push origin HEAD:main
+          echo "tap bumped to ${version}"
