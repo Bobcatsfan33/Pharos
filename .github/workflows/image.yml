@@ -213,6 +213,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     environment: production-release
+    outputs:
+      image: ${{ steps.name.outputs.image }}
+      digest: ${{ steps.build.outputs.digest }}
     permissions:
       contents: read
       packages: write
@@ -221,7 +224,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - name: validate release tag and compute image name
+      - id: name
+        name: validate release tag and compute image name
         shell: bash
         run: |
           set -euo pipefail
@@ -230,7 +234,13 @@ jobs:
             exit 1
           fi
           echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/pharos-api" >> "${GITHUB_ENV}"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/pharos-api" >> "${GITHUB_OUTPUT}"
 
+      # arm64 is emulated, so the publish jobs are slower than the single-arch gate jobs
+      # above, which stay native because Trivy and the posture checks only need one image to
+      # inspect. Buyers run this in their own cloud and AWS Graviton is a mainstream choice
+      # there, so amd64-only was a real gap (#400).
+      - uses: docker/setup-qemu-action@29109295f81e9208d7d86ff1c6c12d2833863392 # v3.6.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
@@ -243,6 +253,12 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302
         with:
           images: ${{ env.IMAGE }}
+          # `latest=false` because metadata-action defaults to `latest=auto`, which quietly
+          # tags `latest` for every non-prerelease semver -- which is how both images came to
+          # publish a moving tag while deploy/INSTALL.md said none existed (#400). A floating
+          # tag is at odds with the digest pinning this release path is built on. The tag that
+          # already exists is left alone; this only stops future releases moving it.
+          flavor: latest=false
           tags: |
             type=semver,pattern={{version}}
             type=sha,format=long,prefix=sha-
@@ -255,6 +271,7 @@ jobs:
           push: true
           tags: ${{ steps.metadata.outputs.tags }}
           labels: ${{ steps.metadata.outputs.labels }}
+          platforms: linux/amd64,linux/arm64
           build-args: |
             NODE_IMAGE=${{ env.NODE_IMAGE }}
           provenance: mode=max
@@ -289,21 +306,9 @@ jobs:
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
 
-      - name: verify the just-published signature and SBOM attestation
-        shell: bash
-        run: |
-          set -euo pipefail
-          IDENTITY="https://github.com/${GITHUB_REPOSITORY}/.github/workflows/image.yml@${GITHUB_REF}"
-          cosign verify \
-            --certificate-identity "${IDENTITY}" \
-            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-            "${IMAGE}@${{ steps.build.outputs.digest }}"
-          cosign verify-attestation \
-            --certificate-identity "${IDENTITY}" \
-            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-            --type spdxjson \
-            "${IMAGE}@${{ steps.build.outputs.digest }}"
-
+      # Verification used to run here and wedged twice, taking the whole job -- and with it the
+      # release receipt and retained evidence -- down with it (#413). It is now its own job
+      # after this one, so a stalled verify can no longer destroy the record of what shipped.
       - name: write release receipt
         env:
           IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
@@ -317,6 +322,8 @@ jobs:
             --arg source_repository "https://github.com/${GITHUB_REPOSITORY}" \
             --arg source_revision "${GITHUB_SHA}" \
             --arg release_tag "${GITHUB_REF_NAME}" \
+            --arg signature_identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/image.yml@${GITHUB_REF}" \
+            --arg verification "verified independently by the verify-published job of run ${GITHUB_RUN_ID}; re-checkable at any time with cosign verify and cosign verify-attestation against signature_identity" \
             '{
               schema_version: ($schema_version | tonumber),
               image: $image,
@@ -324,7 +331,9 @@ jobs:
               base_image: $base_image,
               source_repository: $source_repository,
               source_revision: $source_revision,
-              release_tag: $release_tag
+              release_tag: $release_tag,
+              signature_identity: $signature_identity,
+              verification: $verification
             }' > pharos-api.release.json
 
       - name: retain release evidence
@@ -337,6 +346,38 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+  verify-published:
+    name: verify the published signatures and attestations
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [publish, publish-runtime]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+      # `--timeout 2m` and `-d` because the previous in-job version hung for 52 minutes with no
+      # output at all, twice, on commands that complete in about 5 seconds from a laptop
+      # against the same images (#413). A bound and a log turn a silent wedge into a report.
+      - name: both images verify against this workflow at this tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          IDENTITY="https://github.com/${GITHUB_REPOSITORY}/.github/workflows/image.yml@${GITHUB_REF}"
+          ISSUER="https://token.actions.githubusercontent.com"
+          for ref in \
+            "${{ needs.publish.outputs.image }}@${{ needs.publish.outputs.digest }}" \
+            "${{ needs.publish-runtime.outputs.image }}@${{ needs.publish-runtime.outputs.digest }}"
+          do
+            echo "::group::$ref"
+            cosign verify -d --timeout 2m \
+              --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "$ref"
+            cosign verify-attestation -d --timeout 2m --type spdxjson \
+              --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "$ref"
+            echo "::endgroup::"
+          done
+
   publish-runtime:
     name: publish, sign, and attest Pharos Runtime
     if: startsWith(github.ref, 'refs/tags/v')
@@ -344,6 +385,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     environment: production-release
+    outputs:
+      image: ${{ steps.runtime-name.outputs.image }}
+      digest: ${{ steps.runtime-build.outputs.digest }}
     permissions:
       contents: read
       packages: write
@@ -351,7 +395,8 @@ jobs:
       attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: validate release tag and compute runtime image name
+      - id: runtime-name
+        name: validate release tag and compute runtime image name
         shell: bash
         run: |
           set -euo pipefail
@@ -360,6 +405,12 @@ jobs:
             exit 1
           fi
           echo "RUNTIME_IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/pharos-runtime" >> "${GITHUB_ENV}"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/pharos-runtime" >> "${GITHUB_OUTPUT}"
+      # arm64 is emulated, so the publish jobs are slower than the single-arch gate jobs
+      # above, which stay native because Trivy and the posture checks only need one image to
+      # inspect. Buyers run this in their own cloud and AWS Graviton is a mainstream choice
+      # there, so amd64-only was a real gap (#400).
+      - uses: docker/setup-qemu-action@29109295f81e9208d7d86ff1c6c12d2833863392 # v3.6.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
         with:
@@ -370,6 +421,12 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302
         with:
           images: ${{ env.RUNTIME_IMAGE }}
+          # `latest=false` because metadata-action defaults to `latest=auto`, which quietly
+          # tags `latest` for every non-prerelease semver -- which is how both images came to
+          # publish a moving tag while deploy/INSTALL.md said none existed (#400). A floating
+          # tag is at odds with the digest pinning this release path is built on. The tag that
+          # already exists is left alone; this only stops future releases moving it.
+          flavor: latest=false
           tags: |
             type=semver,pattern={{version}}
             type=sha,format=long,prefix=sha-
@@ -382,6 +439,7 @@ jobs:
           push: true
           tags: ${{ steps.runtime-metadata.outputs.tags }}
           labels: ${{ steps.runtime-metadata.outputs.labels }}
+          platforms: linux/amd64,linux/arm64
           build-args: |
             PYTHON_IMAGE=${{ env.PYTHON_IMAGE }}
           provenance: mode=max
