@@ -8,7 +8,7 @@ allowed in this file; if a number has not been measured it says "not measured".
 | Date | Commit | Path | Host | Result | How measured |
 |---|---|---|---|---|---|
 | 2026-10-22 | `9c1f14e` | README quickstart (`clone` → `pnpm install` → `cp .env.example .env` → `pnpm infra:up` → `pnpm demo:durability`) | macOS/arm64, Node 25.9, pnpm 10.32.1, Docker Desktop 29.4.3, warm pnpm store, container images **already cached** | **~12 s of commands**; first-run image pulls **did not complete** on this host (> 7 min, twice) | `scripts` in `docs/adoption/00-diagnosis.md` §1; stopwatch via `date +%s` around each command |
-| — | — | `npx @getpharos/cli init && npx @getpharos/cli demo` | clean machine, Node only | not measured (does not exist yet) | target: < 60 s |
+| 2026-12-15 | `f7a4eb7` (v0.3.1) | `curl … scripts/install.sh \| sh` → `pharos init` → `pharos demo` → `pharos verify` | GitHub runners, nothing installed but the binary | **452 ms** `ubuntu-24.04`; 564 ms `ubuntu-24.04-arm`; 619 ms `macos-15`; 1028 ms `macos-15-intel` — excluding the ~45 MB download, whose duration is the network's | `installer-smoke` job in `cli-binaries.yml`, timed around the three commands against the release just published; fails above 15 s |
 | — | — | `pipx run getpharos demo` | clean machine, Python only | not measured (does not exist yet) | target: < 60 s |
 
 ## Prerequisites for the quickstart
