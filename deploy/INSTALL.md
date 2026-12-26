@@ -95,8 +95,12 @@ verified, an evidence bundle written — with nothing installed but Docker:
 docker run --rm ghcr.io/bobcatsfan33/pharos-api:<tag> demo
 ```
 
-The image exists on GHCR **only for release tags** (`v*`, built and signed by `image.yml`
-above); there is no `latest`. The demo's storage is ephemeral and lives in `/tmp` of the
+The image is built and signed by `image.yml` for release tags only. A `latest` tag **does**
+exist and moves with each release, which this page previously denied; pin a version instead,
+because a floating tag defeats the digest-pinning the rest of this document asks for. Whether
+`latest` should be published at all is open in
+[#400](https://github.com/Bobcatsfan33/Pharos/issues/400). It is also **linux/amd64 only**
+today, so arm64 hosts need `--platform linux/amd64`. The demo's storage is ephemeral and lives in `/tmp` of the
 container; it is tamper-evident and offline-verifiable, not WORM, and shares nothing with the
 production path below. Every other CLI command is reachable as
 `docker run --rm ghcr.io/bobcatsfan33/pharos-api:<tag> pharos <command>`.

@@ -31,33 +31,55 @@ recorded without its governing context.
 
 ## Quickstart
 
-Three governed actions and a verified chain with nothing installed but Node. No clone, no
-Docker, no cloud account, no API key.
+One command, no Node, no npm, no clone, no Docker, no cloud account, no API key.
 
 ```bash
-npx @getpharos/cli init && npx @getpharos/cli demo
+curl --proto '=https' --tlsv1.2 -fsSL \
+  https://raw.githubusercontent.com/Bobcatsfan33/Pharos/main/scripts/install.sh | sh
+pharos init && pharos demo
 ```
 
+The installer resolves the latest release, verifies its `SHA256SUMS` against a keyless Sigstore
+bundle bound to this repository's release workflow, and installs one self-contained executable
+without ever calling sudo. Four platforms are built per release: linux x86\_64 and aarch64,
+darwin arm64 and x86\_64.
+
 <p align="center">
-  <img src="docs/media/pharos-demo.svg" alt="npx @getpharos/cli init && npx @getpharos/cli demo: three governed actions sealed and the chain verified offline, with no infrastructure" width="860">
+  <img src="docs/media/pharos-demo.svg" alt="pharos init && pharos demo: three governed actions sealed and the chain verified offline, with no infrastructure" width="860">
 </p>
 
-**0.96 s** from `npm install` to a chain that verifies offline (962 / 968 / 969 ms over three
-runs), measured on an Apple M2 by
-[`scripts/cli-smoke.sh`](scripts/cli-smoke.sh), which packs the tarball, installs it into an
-empty project with npm, and runs every command below. Numbers and the full transcript:
-[docs/adoption/](docs/adoption/). `@getpharos/cli` is not on npm yet — publishing it is the
-one remaining maintainer step — so until then the same path runs from a clone with
-`pnpm --filter @getpharos/cli build`
-([LIMITATIONS §12](docs/LIMITATIONS.md#12-there-is-no-registry-install-path-npm-and-pypi-are-not-distribution-channels-here)).
+**`init` + `demo` + `verify` in 452 ms** on `ubuntu-24.04`, measured by CI against the release it
+just published — 564 ms on `ubuntu-24.04-arm`, 619 ms on `macos-15`, 1028 ms on `macos-15-intel`
+(v0.3.1, job `installer-smoke`). Install time is excluded on purpose: it is a ~45 MB download
+whose duration belongs to the network, not to Pharos. `installer-smoke` runs this exact
+quickstart on all four platforms for every release and fails if it stops working.
+
+Prefer a container? Same three verdicts, same verified chain:
+
+```bash
+docker run --rm ghcr.io/bobcatsfan33/pharos-api:0.3.1 demo
+```
+
+The image is signed and carries an SBOM attestation, both verifiable with `cosign verify` and
+`cosign verify-attestation` against `image.yml` at the release tag. It is published for release
+tags only, and is currently **linux/amd64 only** — on arm64 add `--platform linux/amd64`
+([#400](https://github.com/Bobcatsfan33/Pharos/issues/400)).
+
+Or Homebrew, which installs the same signed binary:
+
+```bash
+brew tap bobcatsfan33/pharos
+brew trust bobcatsfan33/pharos   # Homebrew 7 warns on untrusted third-party taps
+brew install pharos
+```
 
 Then govern the things a coding agent actually does:
 
 ```bash
-npx @getpharos/cli run -- git push --force origin main   # BLOCK    cited cas-git-force-push-protected · exit 2
-npx @getpharos/cli run -- rm -rf build                   # ESCALATE held for a human, cited cas-rm-recursive · exit 3
-npx @getpharos/cli run -- pnpm test                      # ALLOW    runs — and the record was sealed first
-npx @getpharos/cli verify evidence-bundle.json           # every hash, signature, link and time anchor; exit 0 / 1
+pharos run -- git push --force origin main   # BLOCK    cited cas-git-force-push-protected · exit 2
+pharos run -- rm -rf build                   # ESCALATE held for a human, cited cas-rm-recursive · exit 3
+pharos run -- pnpm test                      # ALLOW    runs — and the record was sealed first
+pharos verify evidence-bundle.json           # every hash, signature, link and time anchor; exit 0 / 1
 ```
 
 That path runs the **embedded** backend: SQLite plus content-addressed record files,
