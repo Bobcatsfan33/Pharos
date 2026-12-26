@@ -183,7 +183,7 @@ are replayed and **never re-billed** (asserted in CI, not screenshotted).
 `pharos-runtime run | ls | show | resume | approve | replay | diff | simulate | test | audit | migrate | import | view`
 
 The command is `pharos-runtime`, not `pharos`: the bare name is the Pharos control-plane CLI
-(`npx @getpharos/cli`, `pipx run getpharos`) — see
+(the `pharos` binary from the installer) — see
 [ADR 0006](../../docs/adr/0006-cli-package-and-bin-names.md).
 
 `keel` remains as a compatibility alias for one more release; new scripts should call `pharos`.

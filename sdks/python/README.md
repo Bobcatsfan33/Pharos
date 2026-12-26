@@ -127,11 +127,12 @@ bundle's `local` trusted-time anchors against its `tsaKeyset`. Signature checks 
 Exit codes: `0` PASS · `1` FAIL · `2` PASS with skipped checks. The skip case is RFC 3161
 anchors: their CMS tokens are **not** verified in Python. They are reported as `skipped`,
 never as passed — verify them with
-`npx @getpharos/cli verify --tsa-cert-sha256 <pinned fingerprint> evidence-bundle.json`.
+`pharos verify --tsa-cert-sha256 <pinned fingerprint> evidence-bundle.json`, using the
+standalone binary (`curl … scripts/install.sh | sh`).
 
 `pharos init`, `demo`, `log`, `export`, `run` and `serve` seal records, and sealing is the
 trust core — there is exactly one implementation of it, the TypeScript packages shipped as
-[`@getpharos/cli`](https://www.npmjs.com/package/@getpharos/cli). The Python entry point
+`@getpharos/cli`, distributed as the signed `pharos` binary on each release. The Python entry point
 delegates those commands to `npx -y @getpharos/cli …`; without Node (>= 22.13) it says so
 and exits 69. The control plane is Node; Python verifies it.
 

@@ -16,7 +16,7 @@ committed, however good the idea.
    Spec: [Workstream D2](internal/handoff/2026-10-29-judgement-family-and-primitives.md).
 3. **Sixty seconds to a sealed verdict.** An embedded storage mode (SQLite + filesystem, no
    Docker) behind the existing storage interfaces, and a `pharos` CLI so
-   `npx @getpharos/cli demo` shows a verdict and a verified chain with nothing but Node
+   `pharos demo` shows a verdict and a verified chain with nothing installed but the binary
    installed. Labelled honestly: tamper-evident and offline-verifiable, not WORM.
 
 ## After that

@@ -4,7 +4,9 @@ Real-time policy verdicts for AI agents, with a signed, hash-chained evidence re
 decision. One command, nothing to install but Node ≥ 22.13:
 
 ```bash
-npx @getpharos/cli init && npx @getpharos/cli demo
+curl --proto '=https' --tlsv1.2 -fsSL \
+  https://raw.githubusercontent.com/Bobcatsfan33/Pharos/main/scripts/install.sh | sh
+pharos init && pharos demo
 ```
 
 Three governed actions — one allowed, one **blocked** by a mandate limit (Tier 1, cited rule
@@ -13,7 +15,7 @@ Three governed actions — one allowed, one **blocked** by a mandate limit (Tier
 and an `evidence-bundle.json` written that anyone can check offline:
 
 ```bash
-npx @getpharos/cli verify evidence-bundle.json     # exit 0 = PASS, 1 = FAIL
+pharos verify evidence-bundle.json                 # exit 0 = PASS, 1 = FAIL
 ```
 
 Change one character inside any record and run it again.

@@ -1,7 +1,7 @@
 # Claude Code + Pharos: every tool call gets a verdict and a sealed record
 
 ```bash
-npx @getpharos/cli init --claude-code
+pharos init --claude-code
 ```
 
 That writes `pharos.yaml`, creates `.pharos/` (embedded storage), and merges a `PreToolUse`
@@ -61,6 +61,6 @@ The protocol is plain JSON over stdin/stdout, so you can exercise it directly �
 
 ```bash
 echo '{"cwd":"'"$PWD"'","tool_name":"Bash","tool_input":{"command":"git push --force origin main"}}' \
-  | npx @getpharos/cli hook claude-code
+  | pharos hook claude-code
 # {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Pharos blocked this tool call — cas-git-force-push-protected (CAS-2 protected branches): … [sealed #0 …]"}}
 ```

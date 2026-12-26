@@ -7,7 +7,7 @@ Pharos ships six artifacts from signed, versioned builds:
 | **`@getpharos/pdp-spec`** | npm | **No.** Never published. |
 | **`@getpharos/sdk`** | npm, with [provenance](https://docs.npmjs.com/generating-provenance-statements) | Yes, `0.2.0`. Installs clean. |
 | **`@getpharos/middleware`** | npm | **No.** Never published. |
-| **`@getpharos/cli`** | npm | **No.** Never published, so the README's `npx @getpharos/cli` line does not work outside this repository. |
+| **`@getpharos/cli`** | npm | **No**, and not planned. The CLI ships as a signed per-platform binary on each release; the README's quickstart is the installer. |
 | **`getpharos`** | PyPI, [Trusted Publishing](https://docs.pypi.org/trusted-publishers/) (OIDC). Python import name stays `pharos_sdk` | Yes. |
 | **`pharos-runtime`** | PyPI wheel + signed `ghcr.io/.../pharos-runtime` image | Wheel not published; PyPI publication waits on its pending trusted publisher. |
 
